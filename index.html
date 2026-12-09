@@ -132,6 +132,16 @@ textarea{min-height:90px;direction:ltr;font-family:monospace;font-size:.75rem}
 ol.steps{margin:0;padding-inline-start:20px;font-size:.9rem} ol.steps li{margin-bottom:4px}
 @media (prefers-reduced-motion:no-preference){.pb i,.bar i{transition:width .3s}#sheet.open{animation:up .22s ease-out}@keyframes up{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}}
 @media (min-width:700px){.mstep output{min-width:120px}}
+.inv{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,255,255,.12);border:1px solid rgba(242,182,58,.4);border-radius:12px;padding:9px 12px;margin-bottom:12px}
+.inv span{font-size:.82rem;opacity:.95}
+.inv b{color:var(--gold);font-size:1.15rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+.todo{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.todo:last-of-type{border-bottom:0}
+.todo input[type=checkbox]{width:22px;height:22px;flex:none;padding:0;accent-color:var(--income)}
+.todo .tx{flex:1;min-width:0;overflow-wrap:anywhere}
+.todo.done .tx{text-decoration:line-through;color:var(--muted)}
+.tadd{display:flex;gap:8px;margin-top:10px}
+.tadd button{flex:none}
 </style>
 
 <header class="top"><div class="in gut">
@@ -185,10 +195,10 @@ function sample(){
   var d=Math.min(now.getDate(),28), ex=[];
   [["إيجار السكن",1800,1],["كهرباء وماء",260,3],["مواد غذائية",320,2],["نقل",90,4],["مواد غذائية",210,6],["دواء",75,7],["مواد غذائية",180,9]].forEach(function(e){if(e[2]<=d)ex.push({id:uid(),type:"nec",name:e[0],amount:e[1],date:curYM+"-"+pad(e[2])})});
   [["مقهى ومطعم",120,3],["اشتراك منصة ترفيه",60,5],["ملابس",350,8]].forEach(function(e){if(e[2]<=d)ex.push({id:uid(),type:"lux",name:e[0],amount:e[1],date:curYM+"-"+pad(e[2])})});
-  return {cur:"درهم",target:1,necPct:50,luxPct:20,sample:true,
+  return {cur:"درهم",target:1,necPct:50,luxPct:20,sample:true,todos:[{id:uid(),t:"مراجعة عائد المشاريع هذا الشهر",done:false},{id:uid(),t:"تسجيل مصاريف الأسبوع",done:false}],
     projects:[{id:uid(),name:"محل تجاري صغير",capital:200000,ret:2600},{id:uid(),name:"تجارة إلكترونية",capital:80000,ret:520},{id:uid(),name:"إيجار شقة",capital:150000,ret:1100}],expenses:ex};
 }
-function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.projects&&o.expenses)return o}}catch(e){}return sample()}
+function load(){try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.projects&&o.expenses){o.todos=o.todos||[];return o}}}catch(e){}return sample()}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
 function fmt(n){return Math.round(n).toLocaleString("en-US")}
@@ -295,11 +305,21 @@ function todayBox(c){
    '<div class="pb" style="margin:8px 0"><i style="width:'+Math.min(100,ratio*100)+'%;background:'+(over?"var(--crit)":"var(--income)")+'"></i></div>'+
    '<span class="pill '+(over?"crit":"good")+'">'+(over?"✕ تجاوزت بـ "+fmt(sp-c.daily):"✓ متبقٍ "+fmt(c.daily-sp))+' '+S.cur+'</span>';
 }
+function todoCard(){
+  var T=S.todos||[], open=T.filter(function(x){return !x.done}), done=T.filter(function(x){return x.done});
+  var h='<div class="card"><div class="sb"><h2 style="margin:0">مذكرة الإجراءات</h2><span class="pill '+(open.length?"warn":"good")+'">'+(open.length?open.length+" متبقية":"لا شيء متبقٍ")+'</span></div>';
+  if(!T.length)h+='<div class="empty" style="padding:12px 0">لا توجد إجراءات. اكتب أول إجراء أدناه.</div>';
+  open.concat(done).forEach(function(x){h+='<div class="todo'+(x.done?" done":"")+'"><input type="checkbox" id="k'+x.id+'" data-todo="'+x.id+'"'+(x.done?" checked":"")+' aria-label="تم"><label class="tx" for="k'+x.id+'">'+esc(x.t)+'</label><button class="del" data-delt="'+x.id+'" aria-label="حذف الإجراء">✕</button></div>'});
+  h+='<form id="tf" class="tadd"><input id="tn" required placeholder="إجراء جديد، مثال: تحصيل إيجار الشقة" aria-label="إجراء جديد"><button class="primary">إضافة</button></form>';
+  if(done.length)h+='<button class="more" id="tclr" style="margin-top:10px">حذف المنجز ('+done.length+')</button>';
+  return h+'</div>';
+}
 function dashboard(c){
   var h="", net=c.ret-c.spent, nb=c.ret*S.necPct/100, lb=c.ret*S.luxPct/100, rest=Math.max(0,c.ret-c.spent), tot=Math.max(c.ret,c.spent,1);
   if(S.sample)h+='<div class="banner"><span>أمثلة تجريبية معروضة، وليست أرقامك.</span><button id="clearSample">ابدأ ببياناتي</button></div>';
-  h+='<section class="hero"><small>رصيد الشهر (العائد − المصاريف)</small><div class="big'+(net<0?" neg":"")+'">'+sgn(net)+' '+S.cur+'</div>'+
-   '<div class="tri"><div><b>'+fmt(c.ret)+'</b><span>العائد الشهري</span></div><div><b>'+fmt(c.spent)+'</b><span>المصاريف</span></div><div><b>'+pct(c.yieldPct)+'</b><span>عائد '+fmt(c.cap)+' '+S.cur+'</span></div></div></section>';
+  h+='<section class="hero"><div class="inv"><span>إجمالي المبلغ المستثمر</span><b>'+money(c.cap)+'</b></div><small>رصيد الشهر (العائد − المصاريف)</small><div class="big'+(net<0?" neg":"")+'">'+sgn(net)+' '+S.cur+'</div>'+
+   '<div class="tri"><div><b>'+fmt(c.ret)+'</b><span>العائد الشهري</span></div><div><b>'+fmt(c.spent)+'</b><span>المصاريف</span></div><div><b>'+pct(c.yieldPct)+'</b><span>نسبة العائد الشهري</span></div></div></section>';
+  h+=todoCard();
   h+='<div class="card"><h2>اليوم</h2>'+todayBox(c)+'</div>';
   var A=alerts(c), shown=alertsAll?A:A.slice(0,3);
   h+='<div class="card"><h2>تنبيهات وتوجيهات</h2>'+shown.map(alertHTML).join("")+(A.length>3?'<button class="more" id="moreA">'+(alertsAll?"إخفاء":"عرض الكل ("+A.length+")")+'</button>':"")+'</div>';
@@ -313,7 +333,7 @@ function dashboard(c){
   return h;
 }
 function projectsView(c){
-  var h='<section class="hero"><small>رأس المال المستثمر</small><div class="big">'+money(c.cap)+'</div><div class="tri"><div><b>'+S.projects.length+'</b><span>مشاريع</span></div><div><b>'+fmt(c.ret)+'</b><span>عائد شهري</span></div><div><b>'+pct(c.yieldPct)+'</b><span>الهدف &gt; '+S.target+'%</span></div></div></section>';
+  var h='<section class="hero"><small>إجمالي المبلغ المستثمر</small><div class="big">'+money(c.cap)+'</div><div class="tri"><div><b>'+S.projects.length+'</b><span>مشاريع</span></div><div><b>'+fmt(c.ret)+'</b><span>عائد شهري</span></div><div><b>'+pct(c.yieldPct)+'</b><span>الهدف &gt; '+S.target+'%</span></div></div></section>';
   S.projects.forEach(function(p){var cp=+p.capital||0,r=+p.ret||0,y=cp>0?r/cp*100:0,ok=y>=S.target,need=Math.max(0,cp*S.target/100-r);
     h+='<div class="card"><div class="sb" style="margin-bottom:10px"><span class="pill '+(ok?"good":"warn")+'">'+(ok?"✓ يحقق الهدف":"! دون الهدف")+'</span><button class="del" data-delp="'+p.id+'">حذف</button></div>'+
      '<label class="field" for="n'+p.id+'">اسم المشروع<input id="n'+p.id+'" data-pid="'+p.id+'" data-f="name" value="'+esc(p.name)+'"></label>'+
@@ -378,7 +398,11 @@ function render(){
 }
 function q(id){return $(id)}
 function bind(){
-  if(q("clearSample"))q("clearSample").onclick=function(){S={cur:S.cur,target:S.target,necPct:S.necPct,luxPct:S.luxPct,sample:false,projects:[],expenses:[]};save();tab="projects";go()};
+  if(q("clearSample"))q("clearSample").onclick=function(){S={cur:S.cur,target:S.target,necPct:S.necPct,luxPct:S.luxPct,sample:false,todos:S.todos&&!S.sample?S.todos:[],projects:[],expenses:[]};save();tab="projects";go()};
+  if(q("tf"))q("tf").onsubmit=function(e){e.preventDefault();var v=q("tn").value.trim();if(!v)return;S.todos.push({id:uid(),t:v,done:false});S.sample=false;save();render();q("tn").focus()};
+  Array.prototype.forEach.call(document.querySelectorAll("[data-todo]"),function(i){i.onchange=function(){var t=S.todos.filter(function(x){return x.id===i.dataset.todo})[0];if(t){t.done=i.checked;save();render()}}});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-delt]"),function(b){b.onclick=function(){S.todos=S.todos.filter(function(x){return x.id!==b.dataset.delt});save();render()}});
+  if(q("tclr"))q("tclr").onclick=function(){S.todos=S.todos.filter(function(x){return !x.done});save();render()};
   if(q("moreA"))q("moreA").onclick=function(){alertsAll=!alertsAll;render()};
   if(q("pf"))q("pf").onsubmit=function(e){e.preventDefault();S.projects.push({id:uid(),name:q("pn").value.trim(),capital:+q("pc").value,ret:+q("pr").value});S.sample=false;save();render()};
   Array.prototype.forEach.call(document.querySelectorAll("[data-pid]"),function(i){i.onchange=function(){var p=S.projects.filter(function(x){return x.id===i.dataset.pid})[0];p[i.dataset.f]=i.dataset.f==="name"?i.value:+i.value;S.sample=false;later()}});
@@ -389,8 +413,8 @@ function bind(){
   set("sc","cur");set("st","target",1);set("sn","necPct",1);set("sl","luxPct",1);
   if(q("inst"))q("inst").onclick=function(){deferred.prompt();deferred=null;render()};
   if(q("bkCopy"))q("bkCopy").onclick=function(){var t=q("bk"),m=q("bkMsg");t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(function(){m.textContent="تم النسخ"},function(){m.textContent="حدد النص وانسخه يدويا"})};
-  if(q("bkLoad"))q("bkLoad").onclick=function(){try{var o=JSON.parse(q("bk").value);if(!o||!o.projects||!o.expenses)throw 0;S=o;S.sample=false;save();render();q("bkMsg").textContent="تمت الاستعادة"}catch(e){q("bkMsg").textContent="النص غير صالح"}};
-  if(q("bkReset"))q("bkReset").onclick=function(){var b=q("bkReset");if(b.dataset.sure){S={cur:"درهم",target:1,necPct:50,luxPct:20,sample:false,projects:[],expenses:[]};save();render()}else{b.dataset.sure=1;b.textContent="اضغط مرة أخرى للتأكيد"}};
+  if(q("bkLoad"))q("bkLoad").onclick=function(){try{var o=JSON.parse(q("bk").value);if(!o||!o.projects||!o.expenses)throw 0;S=o;S.todos=S.todos||[];S.sample=false;save();render();q("bkMsg").textContent="تمت الاستعادة"}catch(e){q("bkMsg").textContent="النص غير صالح"}};
+  if(q("bkReset"))q("bkReset").onclick=function(){var b=q("bkReset");if(b.dataset.sure){S={cur:"درهم",target:1,necPct:50,luxPct:20,sample:false,todos:[],projects:[],expenses:[]};save();render()}else{b.dataset.sure=1;b.textContent="اضغط مرة أخرى للتأكيد"}};
 }
 function go(){location.hash=tab;render();window.scrollTo(0,0)}
 $("tabs").addEventListener("click",function(e){var b=e.target.closest("button");if(b){tab=b.dataset.t;go()}});
