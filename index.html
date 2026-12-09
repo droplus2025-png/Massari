@@ -1,7 +1,7 @@
 <title>مسّاري</title>
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="claude:search" content="تطبيق عربي للهاتف للتسيير المالي الشخصي بألوان الأخضر الداكن والذهبي. يسجل المشاريع ورأس المال والعائد الشهري (هدف أكثر من 1% شهريا) والمصاريف الضرورية والكمالية، ويقارن العائد اليومي بالمصروف اليومي مع تنبيهات ورسوم بيانية، وقابل للإضافة إلى الشاشة الرئيسية.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual">
 <meta name="theme-color" content="#04575F">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -363,7 +363,11 @@ function settingsView(){
 }
 
 /* ---------- render & events ---------- */
+var dirty=false;
+function typing(){var a=document.activeElement;return !!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest&&a.closest("#view"))}
+function later(){save();setTimeout(function(){if(typing())dirty=true;else render()},0)}
 function render(){
+  dirty=false;
   var c=calc();
   $("mLabel").textContent=MN[c.M-1]+" "+c.Y;
   $("view").innerHTML = tab==="dashboard"?dashboard(c):tab==="projects"?projectsView(c):tab==="expenses"?expensesView(c):tab==="daily"?dailyView(c):settingsView();
@@ -377,11 +381,11 @@ function bind(){
   if(q("clearSample"))q("clearSample").onclick=function(){S={cur:S.cur,target:S.target,necPct:S.necPct,luxPct:S.luxPct,sample:false,projects:[],expenses:[]};save();tab="projects";go()};
   if(q("moreA"))q("moreA").onclick=function(){alertsAll=!alertsAll;render()};
   if(q("pf"))q("pf").onsubmit=function(e){e.preventDefault();S.projects.push({id:uid(),name:q("pn").value.trim(),capital:+q("pc").value,ret:+q("pr").value});S.sample=false;save();render()};
-  Array.prototype.forEach.call(document.querySelectorAll("[data-pid]"),function(i){i.onchange=function(){var p=S.projects.filter(function(x){return x.id===i.dataset.pid})[0];p[i.dataset.f]=i.dataset.f==="name"?i.value:+i.value;S.sample=false;save();render()}});
+  Array.prototype.forEach.call(document.querySelectorAll("[data-pid]"),function(i){i.onchange=function(){var p=S.projects.filter(function(x){return x.id===i.dataset.pid})[0];p[i.dataset.f]=i.dataset.f==="name"?i.value:+i.value;S.sample=false;later()}});
   Array.prototype.forEach.call(document.querySelectorAll("[data-delp]"),function(b){b.onclick=function(){S.projects=S.projects.filter(function(x){return x.id!==b.dataset.delp});save();render()}});
   Array.prototype.forEach.call(document.querySelectorAll("[data-dele]"),function(b){b.onclick=function(){S.expenses=S.expenses.filter(function(x){return x.id!==b.dataset.dele});save();render()}});
   Array.prototype.forEach.call(document.querySelectorAll("input[name=flt]"),function(r){r.onchange=function(){expF=r.value;render()}});
-  var set=function(id,k,num){if(q(id))q(id).onchange=function(){S[k]=num?Math.max(0,+q(id).value):(q(id).value.trim()||"درهم");save();render()}};
+  var set=function(id,k,num){if(q(id))q(id).onchange=function(){S[k]=num?Math.max(0,+q(id).value):(q(id).value.trim()||"درهم");later()}};
   set("sc","cur");set("st","target",1);set("sn","necPct",1);set("sl","luxPct",1);
   if(q("inst"))q("inst").onclick=function(){deferred.prompt();deferred=null;render()};
   if(q("bkCopy"))q("bkCopy").onclick=function(){var t=q("bk"),m=q("bkMsg");t.select();(navigator.clipboard?navigator.clipboard.writeText(t.value):Promise.reject()).then(function(){m.textContent="تم النسخ"},function(){m.textContent="حدد النص وانسخه يدويا"})};
@@ -405,7 +409,10 @@ var tip=$("tip");
 document.addEventListener("pointermove",function(e){var t=e.target.closest&&e.target.closest("[data-tip]");if(t){tip.textContent=t.getAttribute("data-tip");tip.style.display="block";var x=e.clientX+12,w=tip.offsetWidth;if(x+w>innerWidth-8)x=e.clientX-w-12;tip.style.left=Math.max(8,x)+"px";tip.style.top=Math.max(8,e.clientY-14-tip.offsetHeight)+"px"}else tip.style.display="none"});
 document.addEventListener("pointerdown",function(e){if(!(e.target.closest&&e.target.closest("[data-tip]")))tip.style.display="none"});
 window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;if(tab==="settings")render()});
-var rz;window.addEventListener("resize",function(){clearTimeout(rz);rz=setTimeout(render,150)});
+var rz,lastW=window.innerWidth;
+window.addEventListener("resize",function(){clearTimeout(rz);rz=setTimeout(function(){if(window.innerWidth===lastW||typing())return;lastW=window.innerWidth;render()},150)});
+/* عند مغادرة آخر حقل: نفّذ الرسم المؤجل */
+document.addEventListener("focusout",function(){setTimeout(function(){if(dirty&&!typing())render()},120)});
 try{if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(function(){})}catch(e){}
 S=load();
 var h0=location.hash.slice(1);if(TABS.indexOf(h0)>-1)tab=h0;
